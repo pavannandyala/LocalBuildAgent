@@ -1,4 +1,3 @@
---extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu124
-llama-cpp-python[server]>=0.3.0
-nvidia-cuda-runtime-cu12
-nvidia-cublas-cu12
+# No Python packages required for the raw llama-server binary.
+# Build llama.cpp with CUDA support and add its bin/ directory to PATH.
+# See: https://github.com/ggerganov/llama.cpp#build

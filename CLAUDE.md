@@ -15,15 +15,25 @@ All commands assume the `.venv` is active (`\.venv\Scripts\Activate.ps1` on Wind
 python -m pip install -r requirements.txt
 ```
 
-**Install local LLM support — CUDA (Python 3.12 recommended):**
+**Build the raw llama-server binary** (required for LLM mode):
+
+The agent uses the native `llama-server` binary from [llama.cpp](https://github.com/ggerganov/llama.cpp).
+Build it and make sure `llama-server` (or `llama-server.exe` on Windows) is on `PATH`.
+
+Quick build (CPU-only):
 ```powershell
-python -m pip install -r requirements-llama-cuda-cu124.txt
+cmake -B build -DLLAMA_CURL=OFF
+cmake --build build --config Release -t llama-server
+# Binary lands in build/bin/Release/llama-server.exe (Windows) or build/bin/llama-server (Linux/Mac)
 ```
 
-**Install local LLM support — CPU fallback:**
+CUDA build:
 ```powershell
-python -m pip install -r requirements-llama-cpu.txt
+cmake -B build -DGGML_CUDA=ON -DLLAMA_CURL=OFF
+cmake --build build --config Release -t llama-server
 ```
+
+Or pass `--llama-server-bin <path>` to point directly at the binary without modifying `PATH`.
 
 **Run the agent:**
 ```powershell
@@ -33,7 +43,7 @@ python agent.py https://github.com/org/repo --llm off     # skip LLM entirely
 python agent.py /path/to/local/repo                  # local path also accepted
 ```
 
-**Key CLI flags:** `--model <path>`, `--port`, `--n-ctx`, `--gpu-layers`, `--server-timeout`, `--keep-clone`
+**Key CLI flags:** `--model <path>`, `--llama-server-bin <path>`, `--port`, `--n-ctx`, `--gpu-layers`, `--server-timeout`, `--keep-clone`
 
 ## Running Tests
 
@@ -80,9 +90,9 @@ START → scan → detect → [conditional] → llm_resolve → END
 
 ### LLM Path (`local_build_agent/llm_resolver.py` + `llama_server.py`)
 
-- `LlamaServerManager` spawns `python -m llama_cpp.server` as a subprocess and polls `/v1/models` to detect readiness.
-- GPU detection: runs `nvidia-smi`, then calls `llama_cpp.llama_supports_gpu_offload()`. Tries `gpu_layer_attempts` (default `[20, 12, 0]`) in sequence; falls back to CPU (`n_gpu_layers=0`) if CUDA is unavailable.
-- On Windows, NVIDIA DLL directories are prepended to `PATH` and registered via `os.add_dll_directory()` (`native_paths.py`).
+- `LlamaServerManager` spawns the raw `llama-server` binary as a subprocess and polls `/v1/models` to detect readiness.
+- GPU detection: runs `nvidia-smi`. If an NVIDIA GPU is found, tries `gpu_layer_attempts` (default `[16, 12, 8, 0]`) in sequence; falls back to CPU (`--n-gpu-layers 0`) if none start successfully.
+- The binary is located via `shutil.which` (searches `PATH`) or the `--llama-server-bin` CLI flag / `server_binary` constructor argument.
 - `chat_completion()` in `llama_server.py` calls the OpenAI-compatible `/v1/chat/completions` endpoint with `temperature=0` and `response_format: json_object`.
 - `LlmResolver` validates LLM output against the allowlist in `build_commands.json` — commands not in the allowlist are silently dropped.
 

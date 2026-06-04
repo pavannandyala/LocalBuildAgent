@@ -31,6 +31,7 @@ def main(argv: list[str] | None = None) -> int:
             n_ctx=args.n_ctx,
             gpu_layer_attempts=tuple(args.gpu_layers),
             startup_timeout_seconds=args.server_timeout,
+            server_binary=args.llama_server_bin,
         )
         resolver = None if args.llm == "off" else LlmResolver(server, mapping)
 
@@ -64,10 +65,18 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("repo", help="GitHub HTTPS URL or local repository path")
     parser.add_argument("--mapping", type=Path, default=DEFAULT_MAPPING_PATH, help="Path to build command JSON")
     parser.add_argument("--model", type=Path, default=None, help="Path to the first GGUF shard")
-    parser.add_argument("--host", default="127.0.0.1", help="llama-cpp server host")
-    parser.add_argument("--port", type=int, default=8080, help="Preferred llama-cpp server port")
-    parser.add_argument("--n-ctx", type=int, default=8192, help="llama.cpp context size")
-    parser.add_argument("--server-timeout", type=int, default=180, help="Seconds to wait for llama-cpp startup")
+    parser.add_argument("--host", default="127.0.0.1", help="llama-server host")
+    parser.add_argument("--port", type=int, default=8080, help="Preferred llama-server port")
+    parser.add_argument("--n-ctx", type=int, default=8192, help="llama-server context size (--ctx-size)")
+    parser.add_argument("--server-timeout", type=int, default=180, help="Seconds to wait for llama-server startup")
+    parser.add_argument(
+        "--llama-server-bin",
+        default=None,
+        help=(
+            "Path or name of the llama-server binary. "
+            "Defaults to searching PATH for 'llama-server' (or 'llama-server.exe' on Windows)."
+        ),
+    )
     parser.add_argument(
         "--gpu-layers",
         type=int,
